@@ -339,22 +339,39 @@ class StockMarketCard extends HTMLElement {
   disconnectedCallback() {
     if (this._config) REG.get(this._cardId)?.delete(this);
     clearTimeout(this._timer);
+    this._timer = null;
+    this._fetchSeq = (this._fetchSeq || 0) + 1;
+    this._fetching = null;
+    this._ro?.disconnect();
+    this._ro = null;
     document.removeEventListener("visibilitychange", this._vis);
   }
 
   async _fetch() {
-    clearTimeout(this._timer);
     if (!this._hass || !this._config || !this.isConnected && this._data) return;
     if (this._demo) { this._render(); return; }
     const s = this._settings;
+    const key = `${s.symbol}|${this._range}|${s.interval}`;
+    if (this._fetching === key) return;
+    clearTimeout(this._timer);
+    this._timer = null;
+    this._fetching = key;
+    const seq = (this._fetchSeq = (this._fetchSeq || 0) + 1);
+    const current = () => seq === this._fetchSeq;
     try {
       const d = await this._hass.callWS({ type: `${DOMAIN}/data`, symbol: s.symbol, range: this._range, interval: s.interval });
+      if (!current()) return;
       this._data = d;
       this._error = d.quote ? null : `No quote found for ${s.symbol}.`;
       await this._fetchRef(s);
+      if (!current()) return;
     } catch (e) {
+      if (!current()) return;
       if (!this._data) this._error = e.message || String(e);
+    } finally {
+      if (current()) this._fetching = null;
     }
+    if (!this.isConnected) return;
     this._render();
     // The integration decides when Yahoo is actually called. Asking it more
     // often than the effective interval only returns cached data.
@@ -529,7 +546,7 @@ ${d.rate_limited || (age != null && age > 30) ? `<div class="stale">${d.rate_lim
     this._dlg = ov;
     this.shadowRoot.appendChild(ov);
     const $ = (id) => ov.querySelector("#" + id);
-    const close = () => { ov.remove(); this._dlg = null; };
+    const close = () => { clearTimeout(timer); ov.remove(); this._dlg = null; };
     $("x").onclick = $("cancel").onclick = close;
     ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
     let valid = null, timer;
