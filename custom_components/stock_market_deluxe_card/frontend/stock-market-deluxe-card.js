@@ -1,5 +1,5 @@
 /* Stock Market Deluxe - Card. Data comes from the stock_market_deluxe_card integration over the HA websocket. */
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 const DOMAIN = "stock_market_deluxe_card";
 const DESIGN_W = 928;
 const DESIGN_H = 824;
